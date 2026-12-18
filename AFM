@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>AFM 三種操作模式動畫</title>
+<meta name="claude:search" content="原子力顯微鏡（AFM）的互動教學網頁，用動畫並排展示接觸式、非接觸式與輕敲模式的針尖運動、雷射偏折與回饋訊號。可切換模式、暫停與調整速度，並附模式比較表。類似 AFM operating modes 教學動畫。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--fg:#101a26;--mut:#556372;--line:#d3dae2;--acc:#0b6e99;--accfg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1520;--card:#152130;--fg:#e6edf5;--mut:#9aabbd;--line:#283a4c;--acc:#5cc3f0;--accfg:#06202d}}
+:root[data-theme="dark"]{--bg:#0d1520;--card:#152130;--fg:#e6edf5;--mut:#9aabbd;--line:#283a4c;--acc:#5cc3f0;--accfg:#06202d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:28px 18px 56px}
+h1{font-size:clamp(26px,5vw,40px);line-height:1.2;margin:0 0 10px;letter-spacing:.02em}
+.lead{color:var(--mut);max-width:44em;margin:0 0 24px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{font:inherit;font-weight:600;padding:9px 18px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--accfg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stage{border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#0a1320}
+canvas{display:block;width:100%;height:auto}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:12px 0 28px;color:var(--mut);font-size:14px}
+.ctl button{font:inherit;padding:6px 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+.ctl input{accent-color:var(--acc)}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-bottom:36px}
+.info div{background:var(--card);border-left:4px solid var(--acc);padding:12px 16px;border-radius:2px 8px 8px 2px}
+.info b{display:block;font-size:14px;color:var(--acc);margin-bottom:2px}
+.info p{margin:0;font-size:15px}
+h2{font-size:22px;margin:0 0 12px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:15px}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{color:var(--acc)}
+td:first-child{font-weight:600;white-space:nowrap}
+.note{color:var(--mut);font-size:13px;margin-top:10px}
+@media (max-width:640px){main{padding:20px 14px 44px}.tabs button{flex:1 1 0;min-height:44px;padding:9px 6px}.ctl{gap:10px 14px}.ctl input{width:140px}.ctl button{min-height:40px}.ctl span{flex-basis:100%}}
+</style>
+</head>
+<body>
+<main>
+<h1>原子力顯微鏡的三種掃描模式</h1>
+<p class="lead">AFM 用一根極細的針尖掃過樣品表面，再靠雷射偵測懸臂的運動來還原形貌。三種模式的差別，在於針尖與表面「怎麼相處」。</p>
+<div class="tabs" role="group" aria-label="選擇模式">
+<button data-m="0" aria-pressed="true">接觸式</button>
+<button data-m="1" aria-pressed="false">非接觸式</button>
+<button data-m="2" aria-pressed="false">輕敲模式</button>
+</div>
+<div class="stage"><canvas id="cv" aria-label="AFM 運作動畫" role="img"></canvas></div>
+<div class="ctl">
+<button id="pp">暫停</button>
+<label>掃描速度 <input id="sp" type="range" min="0.3" max="2" step="0.1" value="1"></label>
+<span>示意動畫：振動頻率與尺度已大幅放大，方便觀察。</span>
+</div>
+<div class="info" id="info"></div>
+<h2>三種模式比較</h2>
+<div class="tw"><table>
+<thead><tr><th></th><th>接觸式</th><th>非接觸式</th><th>輕敲模式</th></tr></thead>
+<tbody>
+<tr><td>針尖與樣品</td><td>持續接觸</td><td>始終不接觸（約 1–10 nm）</td><td>週期性短暫接觸</td></tr>
+<tr><td>主要作用力</td><td>斥力（約 nN）</td><td>凡得瓦引力（約 pN）</td><td>斥力與引力交替</td></tr>
+<tr><td>懸臂振動</td><td>不振動</td><td>小振幅共振</td><td>大振幅共振</td></tr>
+<tr><td>回饋訊號</td><td>偏折量</td><td>頻率或振幅變化</td><td>振幅（另可記錄相位）</td></tr>
+<tr><td>適合樣品</td><td>堅硬、平整</td><td>柔軟、易損傷</td><td>軟性與生物樣品</td></tr>
+</tbody></table></div>
+<p class="note">數值為典型範圍，實際會依探針規格、環境與儀器而異。</p>
+</main>
+<script>
+const cv=document.getElementById('cv'),c=cv.getContext('2d'),W=960,H=520,dpr=Math.min(window.devicePixelRatio||1,2);
+let V=0,FS=1;
+function fit(){const nv=cv.parentElement.clientWidth<700?540:W;if(nv===V)return;V=nv;FS=V<W?1.35:1;cv.width=V*dpr;cv.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0)}
+fit();addEventListener('resize',fit);
+const G=(x,m,s,a)=>a*Math.exp(-Math.pow((x-m)/s,2));
+const SY=x=>305-(G(x,300,55,34)+G(x,500,32,22)+G(x,690,65,40)+G(x,420,200,6)+1.2*Math.sin(x/11));
+const X0=170,X1=800,GAP=24,A2=28,FR=3.2;
+const M=[
+{n:'接觸式',e:'Contact mode',off:0,sig:'懸臂偏折量',base:.5,
+ d:[['運作方式','針尖始終貼著表面拖行。回饋系統調整掃描器高度，讓懸臂偏折量保持固定，掃描器的升降就是形貌。'],['作用力','斥力，約 nN 等級。'],['優點','速度快，能得到高解析度，也能同步量測摩擦力。'],['限制','側向力大，容易刮傷軟樣品，針尖也磨耗較快。']]},
+{n:'非接觸式',e:'Non-contact mode',off:GAP,sig:'頻率偏移 Δf',base:.5,
+ d:[['運作方式','懸臂以共振頻率小幅振動，針尖停在表面上方數 nm。表面起伏改變引力，使頻率偏移，回饋系統據此維持固定距離。'],['作用力','凡得瓦引力，約 pN 等級。'],['優點','完全不碰觸樣品，樣品與針尖都不易損傷。'],['限制','訊號弱、掃描慢，大氣下容易受表面水膜干擾；要原子級解析度通常需要超高真空。']]},
+{n:'輕敲模式',e:'Tapping mode',off:.7*A2,sig:'振幅',base:.8,
+ d:[['運作方式','懸臂以大振幅共振，針尖每個週期輕敲表面一次。接觸使振幅衰減，回饋系統調整高度，讓振幅維持在設定值。'],['作用力','引力與斥力交替，接觸時間極短，側向力很小。'],['優點','對軟性與生物樣品友善，解析度佳，還能同時記錄相位影像。'],['限制','速度比接觸式慢，針尖仍會慢慢磨耗。']]}
+];
+let mode=0,t=0,x=X0,zs=0,hist=[],rip=[],paused=matchMedia('(prefers-reduced-motion: reduce)').matches,spd=1,hit=false;
+const tg=(m,xx)=>SY(xx)-M[m].off;
+function reset(){x=X0;zs=tg(mode,x);hist=[];rip=[];hit=false}
+function setMode(m){mode=m;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===m));
+ document.getElementById('info').innerHTML=M[m].d.map(r=>'<div><b>'+r[0]+'</b><p>'+r[1]+'</p></div>').join('');reset()}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setMode(+b.dataset.m));
+const pp=document.getElementById('pp');pp.textContent=paused?'播放':'暫停';
+pp.onclick=()=>{paused=!paused;pp.textContent=paused?'播放':'暫停'};
+document.getElementById('sp').oninput=e=>spd=+e.target.value;
+function step(dt){
+ t+=dt;x+=105*spd*dt;if(x>X1){reset();return}
+ const target=tg(mode,x);zs+=(target-zs)*Math.min(1,dt*14);
+ const err=target-zs;hist.push([x,zs+M[mode].off,Math.max(0,Math.min(1,M[mode].base+err/26))]);
+ if(mode==2){const hitNow=zs+A2*Math.sin(t*6.283*FR)>SY(x)-.5;if(hitNow&&!hit)rip.push([x,SY(x),0]);hit=hitNow}
+}
+function tipY(){const s=SY(x);
+ if(mode==0)return Math.min(zs,s);
+ if(mode==1)return Math.min(zs+4*Math.sin(t*6.283*FR),s-5);
+ return Math.min(zs+A2*Math.sin(t*6.283*FR),s)}
+function draw(){
+ c.clearRect(0,0,V,H);c.fillStyle='#0a1320';c.fillRect(0,0,V,H);
+ c.fillStyle='#101d2e';c.fillRect(0,346,V,H-346);
+ const ox=Math.max(0,Math.min(W-V,x-V/2));c.save();c.translate(-ox,0);
+ // sample
+ let gr=c.createLinearGradient(0,240,0,335);gr.addColorStop(0,'#46586e');gr.addColorStop(1,'#1b2735');
+ c.beginPath();c.moveTo(0,335);for(let i=0;i<=W;i+=4)c.lineTo(i,SY(i));c.lineTo(W,335);c.closePath();c.fillStyle=gr;c.fill();
+ c.beginPath();for(let i=0;i<=W;i+=4)i?c.lineTo(i,SY(i)):c.moveTo(i,SY(i));c.strokeStyle='#8cc0ef';c.lineWidth=2;c.stroke();
+ c.fillStyle='rgba(170,205,240,.3)';for(let i=12;i<W;i+=16){c.beginPath();c.arc(i,SY(i)+10,4,0,6.3);c.fill()}
+ if(mode==1){c.beginPath();for(let i=0;i<=W;i+=4)i?c.lineTo(i,SY(i)-GAP*1.6):c.moveTo(i,SY(i)-GAP*1.6);for(let i=W;i>=0;i-=4)c.lineTo(i,SY(i));c.closePath();c.fillStyle='rgba(92,195,240,.09)';c.fill()}
+ // cantilever
+ const s=SY(x),ty=tipY(),ey=ty-18,cx=x-140,cy=zs-60;
+ // laser
+ c.strokeStyle='rgba(255,80,80,.75)';c.lineWidth=1.5;c.beginPath();c.moveTo(ox+66,28);c.lineTo(x-6,ey);c.lineTo(ox+V-64,28);c.stroke();
+ c.fillStyle='#ff6b6b';c.fillRect(ox+48,18,24,20);c.fillStyle='#2d3c4f';c.fillRect(ox+V-76,16,24,24);c.fillStyle='#5cc3f0';c.fillRect(ox+V-76,16,24,12);
+ c.fillStyle='#9fb2c6';c.font=13*FS+'px system-ui,sans-serif';c.textAlign='left';c.fillText('雷射',ox+46,54+6*(FS-1));c.textAlign='right';c.fillText('光電二極體',ox+V-30,56+6*(FS-1));c.textAlign='left';
+ c.fillStyle='#9aa8b8';c.fillRect(cx-28,cy-12,32,18);
+ c.beginPath();c.moveTo(cx,cy);c.quadraticCurveTo((cx+x)/2,(cy+ey)/2-(mode==0?12:5),x,ey);c.strokeStyle='#dbe3ec';c.lineWidth=5;c.lineCap='round';c.stroke();
+ c.beginPath();c.moveTo(x-5,ey);c.lineTo(x+5,ey);c.lineTo(x,ty);c.closePath();c.fillStyle='#f5c26b';c.fill();
+ // ripples
+ rip=rip.filter(r=>r[2]<1);rip.forEach(r=>{r[2]+=.05;c.beginPath();c.arc(r[0],r[1],4+r[2]*22,0,6.3);c.strokeStyle='rgba(245,194,107,'+(1-r[2])*.8+')';c.lineWidth=2;c.stroke()});
+ if(mode==0){c.beginPath();c.arc(x,s,5,0,6.3);c.fillStyle='rgba(245,194,107,.35)';c.fill()}
+ // title
+ if(FS===1){c.fillStyle='#e6edf5';c.font='600 18px system-ui,sans-serif';c.fillText(M[mode].n+'  '+M[mode].e,22,92)}
+ // traces
+ c.font=13*FS+'px system-ui,sans-serif';c.fillStyle='#9fb2c6';c.fillText('形貌（掃描器 Z 軸）',ox+22,364);c.fillText(M[mode].sig,ox+22,444);
+ c.strokeStyle='#283a4c';c.lineWidth=1;c.setLineDash([4,4]);c.beginPath();c.moveTo(X0,498-M[mode].base*64);c.lineTo(X1,498-M[mode].base*64);c.stroke();c.setLineDash([]);
+ if(hist.length>1){
+  c.beginPath();hist.forEach((p,i)=>{const y=420-(305-p[1])*1.4;i?c.lineTo(p[0],y):c.moveTo(p[0],y)});c.strokeStyle='#5cc3f0';c.lineWidth=2;c.stroke();
+  c.beginPath();hist.forEach((p,i)=>{const y=498-p[2]*64;i?c.lineTo(p[0],y):c.moveTo(p[0],y)});c.strokeStyle='#f5c26b';c.lineWidth=2;c.stroke();
+ }
+ c.strokeStyle='rgba(255,255,255,.12)';c.beginPath();c.moveTo(x,350);c.lineTo(x,505);c.stroke();c.restore();
+}
+let last=performance.now();
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(!paused)step(dt);draw();requestAnimationFrame(loop)}
+setMode(0);requestAnimationFrame(loop);
+</script>
+</body>
+</html>
